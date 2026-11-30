@@ -4,34 +4,45 @@
       "user": {
         "title": "Koble til FuelBridge",
         "description": "Skriv inn adressen til broen og API-nøkkelen din.",
-        "data": { "url": "Adresse til broen", "api_key": "API-nøkkel" }
+        "data": {
+          "url": "Adresse til broen",
+          "api_key": "API-nøkkel"
+        }
       },
       "search": {
         "title": "Finn stasjoner",
-        "description": "Søk på et sted (f.eks. Tynset) eller en stasjon/kjede (f.eks. Circle K). Du kan søke flere ganger.\n\nValgt så langt:\n{selected}",
-        "data": { "query": "Søk", "countries": "Land" }
+        "description": "Søk på et sted (f.eks. Tynset) eller en stasjon/kjede (f.eks. Circle K) og trykk Send.\nLa feltet stå tomt og trykk Send når du er ferdig.\n\nValgt så langt:\n{selected}",
+        "data": {
+          "query": "Søk"
+        }
       },
       "pick": {
         "title": "Treff for «{query}»",
-        "description": "Kryss av stasjonene du vil ha.\n\nValgt så langt:\n{selected}",
-        "data": { "stations": "Stasjoner", "add_more": "Søk etter flere stasjoner" }
+        "description": "Kryss av stasjonene du vil ha. Send tar deg tilbake til søket.",
+        "data": {
+          "stations": "Stasjoner"
+        }
       },
       "fuels": {
         "title": "Drivstofftyper",
         "description": "Valgte stasjoner:\n{selected}",
-        "data": { "fuels": "Drivstofftyper", "name": "Navn" }
+        "data": {
+          "fuels": "Drivstofftyper",
+          "name": "Navn"
+        }
       },
       "reauth_confirm": {
         "title": "Ny API-nøkkel",
         "description": "Broen avviste API-nøkkelen. Skriv inn en ny.",
-        "data": { "api_key": "API-nøkkel" }
+        "data": {
+          "api_key": "API-nøkkel"
+        }
       }
     },
     "error": {
       "cannot_connect": "Får ikke kontakt med broen.",
       "invalid_auth": "API-nøkkelen ble avvist.",
       "no_stations": "Fant ingen bensinstasjoner for dette søket.",
-      "no_countries": "Velg minst ett land.",
       "no_selection": "Velg minst én.",
       "query_too_short": "Skriv minst 2 tegn."
     },
@@ -43,10 +54,10 @@
     "step": {
       "init": {
         "title": "Stasjoner og innstillinger",
-        "description": "Fjern krysset for å fjerne en stasjon. Kryss av «Søk etter flere stasjoner» for å legge til nye.",
+        "description": "Fjern krysset for å fjerne en stasjon. Skriv i søkefeltet og trykk Send for å legge til flere. La søkefeltet stå tomt og trykk Send for å lagre.",
         "data": {
+          "query": "Søk",
           "stations": "Stasjoner",
-          "add_more": "Søk etter flere stasjoner",
           "fuels": "Drivstofftyper",
           "scan_interval": "Oppdateringsintervall",
           "max_age_hours": "Se bort fra priser eldre enn"
@@ -55,46 +66,76 @@
           "max_age_hours": "Eldre priser vises fortsatt, men merkes som gamle og tas ikke med i «Billigste»."
         }
       },
-      "search": {
-        "title": "Finn stasjoner",
-        "description": "Søk på et sted (f.eks. Tynset) eller en stasjon/kjede (f.eks. Circle K).\n\nValgt så langt:\n{selected}",
-        "data": { "query": "Søk", "countries": "Land" }
-      },
       "pick": {
         "title": "Treff for «{query}»",
-        "description": "Kryss av stasjonene du vil ha.\n\nValgt så langt:\n{selected}",
-        "data": { "stations": "Stasjoner", "add_more": "Søk etter flere stasjoner" }
+        "description": "Kryss av stasjonene du vil ha. Send tar deg tilbake til søket.",
+        "data": {
+          "stations": "Stasjoner"
+        }
       }
     },
     "error": {
       "cannot_connect": "Får ikke kontakt med broen.",
       "no_stations": "Fant ingen bensinstasjoner for dette søket.",
-      "no_countries": "Velg minst ett land.",
       "no_selection": "Velg minst én.",
       "query_too_short": "Skriv minst 2 tegn."
     }
   },
   "entity": {
     "sensor": {
-      "diesel": { "name": "Diesel" },
-      "petrol_95": { "name": "Bensin 95" },
-      "petrol_98": { "name": "Bensin 98" },
-      "petrol_92": { "name": "Bensin 92" },
-      "petrol_100": { "name": "Bensin 100" },
-      "dyed_diesel": { "name": "Farget diesel" },
-      "diesel_en590": { "name": "Diesel EN590" },
-      "hvo100": { "name": "HVO100" },
-      "e85": { "name": "E85" },
-      "last_price_update": { "name": "Sist prisoppdatering" },
-      "cheapest": { "name": "Billigste {fuel}" },
-      "sync_last_seen": { "name": "Datakilde sist sett" },
-      "sync_last_ok": { "name": "Prisdata sist hentet" },
-      "bridge_last_update": { "name": "Bro sist oppdatert" },
-      "last_fetch": { "name": "Sist hentet" },
-      "session_expires": { "name": "API-token utløper" }
+      "diesel": {
+        "name": "Diesel"
+      },
+      "petrol_95": {
+        "name": "Bensin 95"
+      },
+      "petrol_98": {
+        "name": "Bensin 98"
+      },
+      "petrol_92": {
+        "name": "Bensin 92"
+      },
+      "petrol_100": {
+        "name": "Bensin 100"
+      },
+      "dyed_diesel": {
+        "name": "Farget diesel"
+      },
+      "diesel_en590": {
+        "name": "Diesel EN590"
+      },
+      "hvo100": {
+        "name": "HVO100"
+      },
+      "e85": {
+        "name": "E85"
+      },
+      "last_price_update": {
+        "name": "Sist prisoppdatering"
+      },
+      "cheapest": {
+        "name": "Billigste {fuel}"
+      },
+      "sync_last_seen": {
+        "name": "Datakilde sist sett"
+      },
+      "sync_last_ok": {
+        "name": "Prisdata sist hentet"
+      },
+      "bridge_last_update": {
+        "name": "Bro sist oppdatert"
+      },
+      "last_fetch": {
+        "name": "Sist hentet"
+      },
+      "session_expires": {
+        "name": "API-token utløper"
+      }
     },
     "binary_sensor": {
-      "status": { "name": "Status" }
+      "status": {
+        "name": "Status"
+      }
     }
   }
 }

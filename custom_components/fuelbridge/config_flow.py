@@ -1,7 +1,7 @@
 """Config and options flow for FuelBridge.
 
-Stations are found by searching (a place like "Tynset" or a station/brand name).
-You can search several times and collect stations from anywhere in one entry.
+Search window -> pick window -> back to the search window (repeat as often as you like).
+Submit the search window with an empty field when done.
 """
 
 from __future__ import annotations
@@ -23,24 +23,20 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import FuelBridgeApi, FuelBridgeAuthError, FuelBridgeError
 from .const import (
-    CONF_ADD_MORE,
     CONF_API_KEY,
-    CONF_COUNTRIES,
     CONF_FUELS,
     CONF_MAX_AGE_HOURS,
     CONF_QUERY,
     CONF_SCAN_INTERVAL,
     CONF_STATIONS,
     CONF_URL,
-    COUNTRIES,
     DEFAULT_FUELS,
     DEFAULT_MAX_AGE_HOURS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     FUELS,
+    SEARCH_COUNTRIES,
 )
-
-SEARCH_COUNTRIES = ["NO", "SE", "DK"]
 
 # ---------------------------------------------------------------- shared helpers
 
@@ -64,24 +60,9 @@ def _selected_text(selected: dict[int, str]) -> str:
     return "\n".join(f"• {label}" for label in selected.values())
 
 
-def _search_schema(defaults: dict[str, Any]) -> vol.Schema:
-    return vol.Schema(
-        {
-            vol.Required(CONF_QUERY, default=defaults.get(CONF_QUERY, "")): selector.TextSelector(),
-            vol.Required(
-                CONF_COUNTRIES, default=defaults.get(CONF_COUNTRIES, SEARCH_COUNTRIES)
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[
-                        selector.SelectOptionDict(value=code, label=label)
-                        for code, label in COUNTRIES.items()
-                    ],
-                    multiple=True,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            ),
-        }
-    )
+def _query_field() -> dict[Any, Any]:
+    # No default: the field is empty every time the window is shown.
+    return {vol.Optional(CONF_QUERY): selector.TextSelector()}
 
 
 def _station_select(stations: list[dict[str, Any]] | dict[int, str]) -> selector.SelectSelector:
@@ -98,12 +79,7 @@ def _station_select(stations: list[dict[str, Any]] | dict[int, str]) -> selector
 
 def _pick_schema(results: list[dict[str, Any]], selected: dict[int, str]) -> vol.Schema:
     preselected = [str(s["id"]) for s in results if s["id"] in selected]
-    return vol.Schema(
-        {
-            vol.Optional(CONF_STATIONS, default=preselected): _station_select(results),
-            vol.Required(CONF_ADD_MORE, default=False): selector.BooleanSelector(),
-        }
-    )
+    return vol.Schema({vol.Optional(CONF_STATIONS, default=preselected): _station_select(results)})
 
 
 def _merge(selected: dict[int, str], results: list[dict[str, Any]], chosen: list[str]) -> None:
@@ -142,18 +118,13 @@ def _number(minimum: int, maximum: int, unit: str) -> selector.NumberSelector:
 
 
 async def _run_search(
-    api: FuelBridgeApi, user_input: dict[str, Any], errors: dict[str, str]
+    api: FuelBridgeApi, query: str, errors: dict[str, str]
 ) -> list[dict[str, Any]] | None:
-    query = (user_input.get(CONF_QUERY) or "").strip()
-    countries = user_input.get(CONF_COUNTRIES) or []
     if len(query) < 2:
         errors[CONF_QUERY] = "query_too_short"
         return None
-    if not countries:
-        errors[CONF_COUNTRIES] = "no_countries"
-        return None
     try:
-        results = await api.search(query, countries)
+        results = await api.search(query, SEARCH_COUNTRIES)
     except FuelBridgeError:
         errors["base"] = "cannot_connect"
         return None
@@ -167,7 +138,7 @@ async def _run_search(
 
 
 class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Connection -> search (repeat) -> fuel types."""
+    """Connection -> search/pick (repeat) -> fuel types."""
 
     VERSION = 1
 
@@ -175,7 +146,7 @@ class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
         self._data: dict[str, Any] = {}
         self._selected: dict[int, str] = {}
         self._results: list[dict[str, Any]] = []
-        self._last_search: dict[str, Any] = {}
+        self._query = ""
 
     def _client(self) -> FuelBridgeApi:
         return _api(self.hass, self._data[CONF_URL], self._data[CONF_API_KEY])
@@ -214,35 +185,31 @@ class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            results = await _run_search(self._client(), user_input, errors)
-            if results is not None:
-                self._results, self._last_search = results, user_input
-                return await self.async_step_pick()
+            query = (user_input.get(CONF_QUERY) or "").strip()
+            if query:
+                results = await _run_search(self._client(), query, errors)
+                if results is not None:
+                    self._results, self._query = results, query
+                    return await self.async_step_pick()
+            elif not self._selected:
+                errors["base"] = "no_selection"
+            else:
+                return await self.async_step_fuels()
         return self.async_show_form(
             step_id="search",
-            data_schema=_search_schema({CONF_COUNTRIES: self._last_search.get(CONF_COUNTRIES, SEARCH_COUNTRIES)}),
+            data_schema=vol.Schema(_query_field()),
             errors=errors,
             description_placeholders={"selected": _selected_text(self._selected)},
         )
 
     async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
         if user_input is not None:
             _merge(self._selected, self._results, user_input.get(CONF_STATIONS, []))
-            if user_input.get(CONF_ADD_MORE):
-                return await self.async_step_search()
-            if not self._selected:
-                errors["base"] = "no_selection"
-            else:
-                return await self.async_step_fuels()
+            return await self.async_step_search()
         return self.async_show_form(
             step_id="pick",
             data_schema=_pick_schema(self._results, self._selected),
-            errors=errors,
-            description_placeholders={
-                "query": self._last_search.get(CONF_QUERY, ""),
-                "selected": _selected_text(self._selected),
-            },
+            description_placeholders={"query": self._query},
         )
 
     async def async_step_fuels(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -312,12 +279,12 @@ class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class FuelBridgeOptionsFlow(OptionsFlow):
-    """Untick stations to remove them, search to add more, change fuels and timing."""
+    """One window: chosen stations (untick to remove), search field to add more, fuels and timing."""
 
     def __init__(self) -> None:
         self._selected: dict[int, str] | None = None
         self._results: list[dict[str, Any]] = []
-        self._last_search: dict[str, Any] = {}
+        self._query = ""
         self._pending: dict[str, Any] = {}
 
     def _client(self) -> FuelBridgeApi:
@@ -338,7 +305,6 @@ class FuelBridgeOptionsFlow(OptionsFlow):
         if self._selected is None:
             self._selected = await self._load_selected()
         errors: dict[str, str] = {}
-        options = {**self.config_entry.options, **self._pending}
 
         if user_input is not None:
             kept = {int(s) for s in user_input.get(CONF_STATIONS, [])}
@@ -348,9 +314,13 @@ class FuelBridgeOptionsFlow(OptionsFlow):
                 CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
                 CONF_MAX_AGE_HOURS: int(user_input[CONF_MAX_AGE_HOURS]),
             }
-            if user_input.get(CONF_ADD_MORE):
-                return await self.async_step_search()
-            if not self._selected:
+            query = (user_input.get(CONF_QUERY) or "").strip()
+            if query:
+                results = await _run_search(self._client(), query, errors)
+                if results is not None:
+                    self._results, self._query = results, query
+                    return await self.async_step_pick()
+            elif not self._selected:
                 errors[CONF_STATIONS] = "no_selection"
             elif not self._pending[CONF_FUELS]:
                 errors[CONF_FUELS] = "no_selection"
@@ -362,12 +332,12 @@ class FuelBridgeOptionsFlow(OptionsFlow):
                         CONF_STATIONS: list(self._selected),
                     }
                 )
-            options = {**self.config_entry.options, **self._pending}
 
+        options = {**self.config_entry.options, **self._pending}
         schema = vol.Schema(
             {
+                **_query_field(),
                 vol.Optional(CONF_STATIONS, default=[str(s) for s in self._selected]): _station_select(self._selected),
-                vol.Required(CONF_ADD_MORE, default=False): selector.BooleanSelector(),
                 vol.Required(CONF_FUELS, default=options.get(CONF_FUELS, DEFAULT_FUELS)): await _fuel_select(
                     self.hass, self._client()
                 ),
@@ -381,32 +351,13 @@ class FuelBridgeOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
-    async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            results = await _run_search(self._client(), user_input, errors)
-            if results is not None:
-                self._results, self._last_search = results, user_input
-                return await self.async_step_pick()
-        return self.async_show_form(
-            step_id="search",
-            data_schema=_search_schema({CONF_COUNTRIES: self._last_search.get(CONF_COUNTRIES, SEARCH_COUNTRIES)}),
-            errors=errors,
-            description_placeholders={"selected": _selected_text(self._selected or {})},
-        )
-
     async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._selected is not None
         if user_input is not None:
             _merge(self._selected, self._results, user_input.get(CONF_STATIONS, []))
-            if user_input.get(CONF_ADD_MORE):
-                return await self.async_step_search()
             return await self.async_step_init()
         return self.async_show_form(
             step_id="pick",
             data_schema=_pick_schema(self._results, self._selected),
-            description_placeholders={
-                "query": self._last_search.get(CONF_QUERY, ""),
-                "selected": _selected_text(self._selected),
-            },
+            description_placeholders={"query": self._query},
         )

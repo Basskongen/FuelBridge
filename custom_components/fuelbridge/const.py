@@ -8,9 +8,7 @@ DOMAIN = "fuelbridge"
 
 CONF_URL = "url"
 CONF_API_KEY = "api_key"
-CONF_COUNTRIES = "countries"
 CONF_QUERY = "query"
-CONF_ADD_MORE = "add_more"
 CONF_STATIONS = "stations"
 CONF_FUELS = "fuels"
 CONF_SCAN_INTERVAL = "scan_interval"
@@ -20,12 +18,8 @@ DEFAULT_SCAN_INTERVAL = 5  # minutes
 DEFAULT_MAX_AGE_HOURS = 72
 DEFAULT_FUELS = ["diesel", "petrol_95"]
 
-COUNTRIES = {
-    "NO": "Norway / Norge",
-    "SE": "Sweden / Sverige",
-    "DK": "Denmark / Danmark",
-    "FI": "Finland",
-}
+# Searches always cover all countries; the search text decides what is found.
+SEARCH_COUNTRIES = ["NO", "SE", "DK", "FI"]
 
 # Fuel codes delivered by the bridge (entity names come from translations).
 FUELS = [

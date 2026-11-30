@@ -4,34 +4,45 @@
       "user": {
         "title": "Connect to FuelBridge",
         "description": "Enter the bridge address and your API key.",
-        "data": { "url": "Bridge URL", "api_key": "API key" }
+        "data": {
+          "url": "Bridge URL",
+          "api_key": "API key"
+        }
       },
       "search": {
         "title": "Find stations",
-        "description": "Search for a place (e.g. Tynset) or a station or brand (e.g. Circle K). You can search several times.\n\nSelected so far:\n{selected}",
-        "data": { "query": "Search", "countries": "Countries" }
+        "description": "Search for a place (e.g. Tynset) or a station or brand (e.g. Circle K) and press Submit.\nLeave the field empty and press Submit when you are done.\n\nSelected so far:\n{selected}",
+        "data": {
+          "query": "Search"
+        }
       },
       "pick": {
         "title": "Results for \"{query}\"",
-        "description": "Tick the stations you want.\n\nSelected so far:\n{selected}",
-        "data": { "stations": "Stations", "add_more": "Search for more stations" }
+        "description": "Tick the stations you want. Submit takes you back to the search.",
+        "data": {
+          "stations": "Stations"
+        }
       },
       "fuels": {
         "title": "Fuel types",
         "description": "Selected stations:\n{selected}",
-        "data": { "fuels": "Fuel types", "name": "Name" }
+        "data": {
+          "fuels": "Fuel types",
+          "name": "Name"
+        }
       },
       "reauth_confirm": {
         "title": "New API key",
         "description": "The bridge rejected the API key. Enter a new one.",
-        "data": { "api_key": "API key" }
+        "data": {
+          "api_key": "API key"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot reach the bridge.",
       "invalid_auth": "The API key was rejected.",
       "no_stations": "No fuel stations found for this search.",
-      "no_countries": "Choose at least one country.",
       "no_selection": "Choose at least one.",
       "query_too_short": "Type at least 2 characters."
     },
@@ -43,10 +54,10 @@
     "step": {
       "init": {
         "title": "Stations and settings",
-        "description": "Untick a station to remove it. Tick \"Search for more stations\" to add new ones.",
+        "description": "Untick a station to remove it. Type in the search field and press Submit to add more. Leave the search field empty and press Submit to save.",
         "data": {
+          "query": "Search",
           "stations": "Stations",
-          "add_more": "Search for more stations",
           "fuels": "Fuel types",
           "scan_interval": "Update interval",
           "max_age_hours": "Ignore prices older than"
@@ -55,46 +66,76 @@
           "max_age_hours": "Older prices are still shown, but marked stale and left out of \"Cheapest\"."
         }
       },
-      "search": {
-        "title": "Find stations",
-        "description": "Search for a place (e.g. Tynset) or a station or brand (e.g. Circle K).\n\nSelected so far:\n{selected}",
-        "data": { "query": "Search", "countries": "Countries" }
-      },
       "pick": {
         "title": "Results for \"{query}\"",
-        "description": "Tick the stations you want.\n\nSelected so far:\n{selected}",
-        "data": { "stations": "Stations", "add_more": "Search for more stations" }
+        "description": "Tick the stations you want. Submit takes you back to the search.",
+        "data": {
+          "stations": "Stations"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot reach the bridge.",
       "no_stations": "No fuel stations found for this search.",
-      "no_countries": "Choose at least one country.",
       "no_selection": "Choose at least one.",
       "query_too_short": "Type at least 2 characters."
     }
   },
   "entity": {
     "sensor": {
-      "diesel": { "name": "Diesel" },
-      "petrol_95": { "name": "Petrol 95" },
-      "petrol_98": { "name": "Petrol 98" },
-      "petrol_92": { "name": "Petrol 92" },
-      "petrol_100": { "name": "Petrol 100" },
-      "dyed_diesel": { "name": "Dyed diesel" },
-      "diesel_en590": { "name": "Diesel EN590" },
-      "hvo100": { "name": "HVO100" },
-      "e85": { "name": "E85" },
-      "last_price_update": { "name": "Last price update" },
-      "cheapest": { "name": "Cheapest {fuel}" },
-      "sync_last_seen": { "name": "Data source last seen" },
-      "sync_last_ok": { "name": "Price data last fetched" },
-      "bridge_last_update": { "name": "Bridge last update" },
-      "last_fetch": { "name": "Last fetch" },
-      "session_expires": { "name": "API token expires" }
+      "diesel": {
+        "name": "Diesel"
+      },
+      "petrol_95": {
+        "name": "Petrol 95"
+      },
+      "petrol_98": {
+        "name": "Petrol 98"
+      },
+      "petrol_92": {
+        "name": "Petrol 92"
+      },
+      "petrol_100": {
+        "name": "Petrol 100"
+      },
+      "dyed_diesel": {
+        "name": "Dyed diesel"
+      },
+      "diesel_en590": {
+        "name": "Diesel EN590"
+      },
+      "hvo100": {
+        "name": "HVO100"
+      },
+      "e85": {
+        "name": "E85"
+      },
+      "last_price_update": {
+        "name": "Last price update"
+      },
+      "cheapest": {
+        "name": "Cheapest {fuel}"
+      },
+      "sync_last_seen": {
+        "name": "Data source last seen"
+      },
+      "sync_last_ok": {
+        "name": "Price data last fetched"
+      },
+      "bridge_last_update": {
+        "name": "Bridge last update"
+      },
+      "last_fetch": {
+        "name": "Last fetch"
+      },
+      "session_expires": {
+        "name": "API token expires"
+      }
     },
     "binary_sensor": {
-      "status": { "name": "Status" }
+      "status": {
+        "name": "Status"
+      }
     }
   }
 }
