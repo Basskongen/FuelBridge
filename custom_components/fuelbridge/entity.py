@@ -1,0 +1,55 @@
+"""Shared entity helpers for FuelBridge."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN, FUEL_NAMES
+from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator
+
+
+def norwegian(hass: HomeAssistant) -> bool:
+    """True when Home Assistant runs in Norwegian."""
+    return (hass.config.language or "").lower().startswith(("nb", "no", "nn"))
+
+
+def fuel_name(hass: HomeAssistant, fuel: str) -> str:
+    """Localized fuel name for name placeholders."""
+    en, nb = FUEL_NAMES.get(fuel, (fuel, fuel))
+    return nb if norwegian(hass) else en
+
+
+def hub_device(entry: FuelBridgeConfigEntry) -> DeviceInfo:
+    """The per-entry device holding cheapest/status entities."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"hub_{entry.entry_id}")},
+        name=entry.title,
+        manufacturer="FuelBridge",
+        model="Bridge",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+def station_device(station: dict[str, Any]) -> DeviceInfo:
+    """One device per fuel station."""
+    brand = (station.get("brand") or {}).get("name")
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"station_{station['id']}")},
+        name=station.get("display_name") or f"Station {station['id']}",
+        manufacturer=brand or "Independent",
+        model=f"Fuel station ({station.get('country', '?')})",
+    )
+
+
+class FuelBridgeEntity(CoordinatorEntity[FuelBridgeCoordinator]):
+    """Base entity."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: FuelBridgeCoordinator) -> None:
+        super().__init__(coordinator)
+        self.entry = coordinator.config_entry
