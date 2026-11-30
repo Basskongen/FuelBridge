@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_FUELS
 from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator, parse_time
-from .entity import FuelBridgeEntity, fuel_name, hub_device, station_device
+from .entity import FuelBridgeEntity, country_name, fuel_name, hub_device, price_unit, station_device
 
 
 async def async_setup_entry(
@@ -38,9 +37,15 @@ async def async_setup_entry(
                 entities.append(FuelPriceSensor(coordinator, sid, fuel))
         entities.append(StationUpdatedSensor(coordinator, sid))
 
-    for fuel in fuels:
-        if any(fuel in (s.get("prices") or {}) for s in coordinator.data.stations.values()):
-            entities.append(CheapestSensor(coordinator, fuel))
+    # One "cheapest" per country and fuel, only where chosen stations in that country sell the fuel
+    countries = sorted({s.get("country") for s in coordinator.data.stations.values() if s.get("country")})
+    for country in countries:
+        for fuel in fuels:
+            if any(
+                s.get("country") == country and fuel in (s.get("prices") or {})
+                for s in coordinator.data.stations.values()
+            ):
+                entities.append(CheapestSensor(coordinator, fuel, country))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
     async_add_entities(entities)
@@ -75,7 +80,7 @@ class FuelPriceSensor(FuelBridgeEntity, SensorEntity):
         self._attr_translation_key = fuel
         self._attr_unique_id = f"{self.entry.entry_id}_{station_id}_{fuel}"
         self._attr_device_info = station_device(station)
-        self._attr_native_unit_of_measurement = f"{station.get('currency') or 'NOK'}/L"
+        self._attr_native_unit_of_measurement = price_unit(station.get("country"))
         logo = (station.get("brand") or {}).get("logo")
         if logo:
             self._attr_entity_picture = logo
@@ -131,35 +136,35 @@ class StationUpdatedSensor(FuelBridgeEntity, SensorEntity):
 
 
 class CheapestSensor(FuelBridgeEntity, SensorEntity):
-    """Cheapest fresh price for one fuel among the chosen stations."""
+    """Cheapest fresh price for one fuel among the chosen stations in one country.
 
-    _attr_translation_key = "cheapest"
+    Norway: "Cheapest {fuel}". Other countries: "Cheapest {fuel} {country}".
+    """
+
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 2
 
-    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str) -> None:
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, country: str) -> None:
         super().__init__(coordinator)
         self._fuel = fuel
-        self._attr_unique_id = f"{self.entry.entry_id}_cheapest_{fuel}"
+        self._country = country
         self._attr_device_info = hub_device(self.entry)
-        self._attr_translation_placeholders = {"fuel": fuel_name(coordinator.hass, fuel)}
-        self._attr_native_unit_of_measurement = f"{self._currency() or 'NOK'}/L"
-
-    def _currency(self) -> str | None:
-        """Prices are only compared within one currency: the most common one."""
-        currencies = Counter(
-            s.get("currency")
-            for s in self.coordinator.data.stations.values()
-            if self._fuel in (s.get("prices") or {})
-        )
-        return currencies.most_common(1)[0][0] if currencies else None
+        self._attr_native_unit_of_measurement = price_unit(country)
+        placeholders = {"fuel": fuel_name(coordinator.hass, fuel)}
+        if country == "NO":
+            self._attr_translation_key = "cheapest"
+            self._attr_unique_id = f"{self.entry.entry_id}_cheapest_{fuel}"
+        else:
+            self._attr_translation_key = "cheapest_country"
+            self._attr_unique_id = f"{self.entry.entry_id}_cheapest_{fuel}_{country.lower()}"
+            placeholders["country"] = country_name(coordinator.hass, country)
+        self._attr_translation_placeholders = placeholders
 
     def _ranking(self) -> list[dict[str, Any]]:
-        currency = self._currency()
         rows = []
         for station in self.coordinator.data.stations.values():
             record = (station.get("prices") or {}).get(self._fuel)
-            if not record or station.get("currency") != currency or self.coordinator.is_stale(record):
+            if not record or station.get("country") != self._country or self.coordinator.is_stale(record):
                 continue
             rows.append(
                 {
@@ -194,7 +199,6 @@ class CheapestSensor(FuelBridgeEntity, SensorEntity):
             "station": best.get("station"),
             "station_id": best.get("station_id"),
             "reported_at": best.get("reported_at"),
-            "currency": self._currency(),
             "ranking": [
                 {k: r[k] for k in ("station", "price", "reported_at")} for r in ranking
             ],

@@ -23,6 +23,21 @@ def fuel_name(hass: HomeAssistant, fuel: str) -> str:
     return nb if norwegian(hass) else en
 
 
+_COUNTRY_NAMES = {"NO": ("Norway", "Norge"), "SE": ("Sweden", "Sverige"), "DK": ("Denmark", "Danmark"), "FI": ("Finland", "Finland")}
+_PRICE_UNITS = {"NO": "kr/l", "SE": "SEK/L", "DK": "DKK/L", "FI": "EUR/L"}
+
+
+def country_name(hass: HomeAssistant, country: str) -> str:
+    """Localized country name for name placeholders."""
+    en, nb = _COUNTRY_NAMES.get(country, (country, country))
+    return nb if norwegian(hass) else en
+
+
+def price_unit(country: str | None) -> str:
+    """Unit shown on prices: kr/l for Norway, CURRENCY/L for the others."""
+    return _PRICE_UNITS.get(country or "NO", "kr/l")
+
+
 def hub_device(entry: FuelBridgeConfigEntry) -> DeviceInfo:
     """The per-entry device holding cheapest/status entities."""
     return DeviceInfo(

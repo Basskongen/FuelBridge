@@ -116,6 +116,9 @@
       "cheapest": {
         "name": "Billigste {fuel}"
       },
+      "cheapest_country": {
+        "name": "Billigste {fuel} {country}"
+      },
       "sync_last_seen": {
         "name": "Datakilde sist sett"
       },
