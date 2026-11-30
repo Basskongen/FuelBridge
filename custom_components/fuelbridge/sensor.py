@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_FUELS
 from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator, parse_time
-from .entity import FuelBridgeEntity, country_name, fuel_name, hub_device, price_unit, station_device
+from .entity import FuelBridgeEntity, cheapest_device, fuel_name, hub_device, price_unit, station_device
 
 
 async def async_setup_entry(
@@ -35,9 +35,10 @@ async def async_setup_entry(
         for fuel in fuels:
             if fuel in prices:
                 entities.append(FuelPriceSensor(coordinator, sid, fuel))
-        entities.append(StationUpdatedSensor(coordinator, sid))
+                entities.append(FuelUpdatedSensor(coordinator, sid, fuel))
 
-    # One "cheapest" per country and fuel, only where chosen stations in that country sell the fuel
+    # One "cheapest" device per country, with price + station per fuel,
+    # only where chosen stations in that country sell the fuel
     countries = sorted({s.get("country") for s in coordinator.data.stations.values() if s.get("country")})
     for country in countries:
         for fuel in fuels:
@@ -46,6 +47,7 @@ async def async_setup_entry(
                 for s in coordinator.data.stations.values()
             ):
                 entities.append(CheapestSensor(coordinator, fuel, country))
+                entities.append(CheapestStationSensor(coordinator, fuel, country))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
     async_add_entities(entities)
@@ -81,9 +83,21 @@ class FuelPriceSensor(FuelBridgeEntity, SensorEntity):
         self._attr_unique_id = f"{self.entry.entry_id}_{station_id}_{fuel}"
         self._attr_device_info = station_device(station)
         self._attr_native_unit_of_measurement = price_unit(station.get("country"))
-        logo = (station.get("brand") or {}).get("logo")
-        if logo:
-            self._attr_entity_picture = logo
+
+    def _stale(self) -> bool:
+        return self.coordinator.is_stale(self.coordinator.price(self._sid, self._fuel))
+
+    @property
+    def entity_picture(self) -> str | None:
+        """Brand logo, or none when the price is old so the warning icon shows instead."""
+        if self._stale():
+            return None
+        station = self.coordinator.data.stations.get(self._sid) or {}
+        return (station.get("brand") or {}).get("logo")
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:clock-alert-outline" if self._stale() else None
 
     @property
     def available(self) -> bool:
@@ -107,58 +121,43 @@ class FuelPriceSensor(FuelBridgeEntity, SensorEntity):
         }
 
 
-class StationUpdatedSensor(FuelBridgeEntity, SensorEntity):
-    """When the newest of the station's chosen prices was reported."""
+class FuelUpdatedSensor(FuelBridgeEntity, SensorEntity):
+    """When one fuel's price at one station was last reported, e.g. "Bensin 95 sist oppdatert"."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_translation_key = "last_price_update"
+    _attr_translation_key = "fuel_updated"
 
-    def __init__(self, coordinator: FuelBridgeCoordinator, station_id: int) -> None:
+    def __init__(self, coordinator: FuelBridgeCoordinator, station_id: int, fuel: str) -> None:
         super().__init__(coordinator)
         station = coordinator.data.stations.get(station_id) or {"id": station_id}
         self._sid = station_id
-        self._attr_unique_id = f"{self.entry.entry_id}_{station_id}_last_price_update"
+        self._fuel = fuel
+        self._attr_unique_id = f"{self.entry.entry_id}_{station_id}_{fuel}_updated"
         self._attr_device_info = station_device(station)
+        self._attr_translation_placeholders = {"fuel": fuel_name(coordinator.hass, fuel)}
 
     @property
     def native_value(self) -> datetime | None:
-        fuels = self.entry.options.get(CONF_FUELS, [])
-        times = [
-            parse_time(rec.get("reported_at"))
-            for fuel in fuels
-            if (rec := self.coordinator.price(self._sid, fuel))
-        ]
-        times = [t for t in times if t]
-        return max(times) if times else None
+        record = self.coordinator.price(self._sid, self._fuel)
+        return parse_time(record.get("reported_at")) if record else None
 
 
 # ---------------------------------------------------------------- cheapest
 
 
-class CheapestSensor(FuelBridgeEntity, SensorEntity):
-    """Cheapest fresh price for one fuel among the chosen stations in one country.
+def _cheapest_id(entry_id: str, fuel: str, country: str) -> str:
+    # Norway keeps the original id (no country suffix) so existing entity ids stay
+    return f"{entry_id}_cheapest_{fuel}" + ("" if country == "NO" else f"_{country.lower()}")
 
-    Norway: "Cheapest {fuel}". Other countries: "Cheapest {fuel} {country}".
-    """
 
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_suggested_display_precision = 2
+class _CheapestBase(FuelBridgeEntity, SensorEntity):
+    """Shared ranking for the per-country "Billigste <land>" device."""
 
     def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, country: str) -> None:
         super().__init__(coordinator)
         self._fuel = fuel
         self._country = country
-        self._attr_device_info = hub_device(self.entry)
-        self._attr_native_unit_of_measurement = price_unit(country)
-        placeholders = {"fuel": fuel_name(coordinator.hass, fuel)}
-        if country == "NO":
-            self._attr_translation_key = "cheapest"
-            self._attr_unique_id = f"{self.entry.entry_id}_cheapest_{fuel}"
-        else:
-            self._attr_translation_key = "cheapest_country"
-            self._attr_unique_id = f"{self.entry.entry_id}_cheapest_{fuel}_{country.lower()}"
-            placeholders["country"] = country_name(coordinator.hass, country)
-        self._attr_translation_placeholders = placeholders
+        self._attr_device_info = cheapest_device(coordinator.hass, self.entry, country)
 
     def _ranking(self) -> list[dict[str, Any]]:
         rows = []
@@ -182,14 +181,27 @@ class CheapestSensor(FuelBridgeEntity, SensorEntity):
         return super().available and bool(self._ranking())
 
     @property
-    def native_value(self) -> float | None:
-        ranking = self._ranking()
-        return ranking[0]["price"] if ranking else None
-
-    @property
     def entity_picture(self) -> str | None:
         ranking = self._ranking()
         return ranking[0]["logo"] if ranking else None
+
+
+class CheapestSensor(_CheapestBase):
+    """Cheapest fresh price for one fuel in one country, named just by the fuel ("Bensin 95")."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, country: str) -> None:
+        super().__init__(coordinator, fuel, country)
+        self._attr_translation_key = fuel
+        self._attr_unique_id = _cheapest_id(self.entry.entry_id, fuel, country)
+        self._attr_native_unit_of_measurement = price_unit(country)
+
+    @property
+    def native_value(self) -> float | None:
+        ranking = self._ranking()
+        return ranking[0]["price"] if ranking else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -203,6 +215,22 @@ class CheapestSensor(FuelBridgeEntity, SensorEntity):
                 {k: r[k] for k in ("station", "price", "reported_at")} for r in ranking
             ],
         }
+
+
+class CheapestStationSensor(_CheapestBase):
+    """Which station has the cheapest price, e.g. "Bensin 95 stasjon" = "Driv Tylldal"."""
+
+    _attr_translation_key = "cheapest_station"
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, country: str) -> None:
+        super().__init__(coordinator, fuel, country)
+        self._attr_unique_id = _cheapest_id(self.entry.entry_id, fuel, country) + "_station"
+        self._attr_translation_placeholders = {"fuel": fuel_name(coordinator.hass, fuel)}
+
+    @property
+    def native_value(self) -> str | None:
+        ranking = self._ranking()
+        return ranking[0]["station"] if ranking else None
 
 
 # ---------------------------------------------------------------- bridge status (fail-safe)

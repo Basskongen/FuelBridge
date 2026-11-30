@@ -15,7 +15,8 @@ CONF_SCAN_INTERVAL = "scan_interval"
 CONF_MAX_AGE_HOURS = "max_age_hours"
 
 DEFAULT_SCAN_INTERVAL = 5  # minutes
-DEFAULT_MAX_AGE_HOURS = 72
+DEFAULT_MAX_AGE_HOURS = 24
+OLD_DEFAULT_MAX_AGE_HOURS = 72  # default before 0.1.4, migrated to 24
 DEFAULT_FUELS = ["diesel", "petrol_95"]
 
 # Searches always cover all countries; the search text decides what is found.

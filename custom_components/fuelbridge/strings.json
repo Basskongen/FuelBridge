@@ -110,14 +110,11 @@
       "e85": {
         "name": "E85"
       },
-      "last_price_update": {
-        "name": "Last price update"
+      "fuel_updated": {
+        "name": "{fuel} last updated"
       },
-      "cheapest": {
-        "name": "Cheapest {fuel}"
-      },
-      "cheapest_country": {
-        "name": "Cheapest {fuel} {country}"
+      "cheapest_station": {
+        "name": "{fuel} station"
       },
       "sync_last_seen": {
         "name": "Data source last seen"

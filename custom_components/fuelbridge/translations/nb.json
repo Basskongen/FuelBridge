@@ -110,14 +110,11 @@
       "e85": {
         "name": "E85"
       },
-      "last_price_update": {
-        "name": "Sist prisoppdatering"
+      "fuel_updated": {
+        "name": "{fuel} sist oppdatert"
       },
-      "cheapest": {
-        "name": "Billigste {fuel}"
-      },
-      "cheapest_country": {
-        "name": "Billigste {fuel} {country}"
+      "cheapest_station": {
+        "name": "{fuel} stasjon"
       },
       "sync_last_seen": {
         "name": "Datakilde sist sett"

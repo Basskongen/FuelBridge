@@ -141,6 +141,7 @@ class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
     """Connection -> search/pick (repeat) -> fuel types."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}

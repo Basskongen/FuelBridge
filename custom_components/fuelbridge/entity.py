@@ -39,12 +39,24 @@ def price_unit(country: str | None) -> str:
 
 
 def hub_device(entry: FuelBridgeConfigEntry) -> DeviceInfo:
-    """The per-entry device holding cheapest/status entities."""
+    """The per-entry device holding status entities."""
     return DeviceInfo(
         identifiers={(DOMAIN, f"hub_{entry.entry_id}")},
         name=entry.title,
         manufacturer="FuelBridge",
         model="Bridge",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+def cheapest_device(hass: HomeAssistant, entry: FuelBridgeConfigEntry, country: str) -> DeviceInfo:
+    """One device per country holding the cheapest prices, e.g. "Billigste Norge"."""
+    prefix = "Billigste" if norwegian(hass) else "Cheapest"
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"cheapest_{entry.entry_id}_{country}")},
+        name=f"{prefix} {country_name(hass, country)}",
+        manufacturer="FuelBridge",
+        model="Cheapest",
         entry_type=DeviceEntryType.SERVICE,
     )
 
