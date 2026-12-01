@@ -54,7 +54,6 @@
     "step": {
       "init": {
         "title": "FuelBridge",
-        "description": "Valgte stasjoner:\n{selected}\n\nIngenting lagres før du velger «Lagre og lukk».",
         "menu_options": {
           "search": "Søk etter stasjoner",
           "stations": "Valgte stasjoner",

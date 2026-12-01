@@ -54,7 +54,6 @@
     "step": {
       "init": {
         "title": "FuelBridge",
-        "description": "Chosen stations:\n{selected}\n\nNothing is stored until you choose \"Save and close\".",
         "menu_options": {
           "search": "Search for stations",
           "stations": "Chosen stations",

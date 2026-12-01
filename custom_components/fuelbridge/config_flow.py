@@ -311,11 +311,7 @@ class FuelBridgeOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._selected is None:
             self._selected = await self._load_selected()
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=["search", "stations", "settings", "save"],
-            description_placeholders={"selected": _selected_text(self._selected)},
-        )
+        return self.async_show_menu(step_id="init", menu_options=["search", "stations", "settings", "save"])
 
     async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Only the search field, so pressing Submit on a phone searches straight away."""
