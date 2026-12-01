@@ -280,7 +280,10 @@ class FuelBridgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class FuelBridgeOptionsFlow(OptionsFlow):
-    """One window: chosen stations (untick to remove), search field to add more, fuels and timing."""
+    """Menu: search for stations, chosen stations, fuels and timing, save.
+
+    Every window returns to the menu; nothing is stored until "save".
+    """
 
     def __init__(self) -> None:
         self._selected: dict[int, str] | None = None
@@ -302,43 +305,67 @@ class FuelBridgeOptionsFlow(OptionsFlow):
             pass
         return labels
 
+    def _options(self) -> dict[str, Any]:
+        return {**self.config_entry.options, **self._pending}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._selected is None:
             self._selected = await self._load_selected()
-        errors: dict[str, str] = {}
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["search", "stations", "settings", "save"],
+            description_placeholders={"selected": _selected_text(self._selected)},
+        )
 
+    async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Only the search field, so pressing Submit on a phone searches straight away."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            query = (user_input.get(CONF_QUERY) or "").strip()
+            if not query:
+                return await self.async_step_init()
+            results = await _run_search(self._client(), query, errors)
+            if results is not None:
+                self._results, self._query = results, query
+                return await self.async_step_pick()
+        return self.async_show_form(step_id="search", data_schema=vol.Schema(_query_field()), errors=errors)
+
+    async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        assert self._selected is not None
+        if user_input is not None:
+            _merge(self._selected, self._results, user_input.get(CONF_STATIONS, []))
+            return await self.async_step_search()
+        return self.async_show_form(
+            step_id="pick",
+            data_schema=_pick_schema(self._results, self._selected),
+            description_placeholders={"query": self._query},
+        )
+
+    async def async_step_stations(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        assert self._selected is not None
         if user_input is not None:
             kept = {int(s) for s in user_input.get(CONF_STATIONS, [])}
             self._selected = {sid: lbl for sid, lbl in self._selected.items() if sid in kept}
-            self._pending = {
-                CONF_FUELS: user_input.get(CONF_FUELS, []),
-                CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                CONF_MAX_AGE_HOURS: int(user_input[CONF_MAX_AGE_HOURS]),
-            }
-            query = (user_input.get(CONF_QUERY) or "").strip()
-            if query:
-                results = await _run_search(self._client(), query, errors)
-                if results is not None:
-                    self._results, self._query = results, query
-                    return await self.async_step_pick()
-            elif not self._selected:
-                errors[CONF_STATIONS] = "no_selection"
-            elif not self._pending[CONF_FUELS]:
-                errors[CONF_FUELS] = "no_selection"
-            else:
-                return self.async_create_entry(
-                    data={
-                        **self.config_entry.options,
-                        **self._pending,
-                        CONF_STATIONS: list(self._selected),
-                    }
-                )
+            return await self.async_step_init()
+        schema = vol.Schema(
+            {vol.Optional(CONF_STATIONS, default=[str(s) for s in self._selected]): _station_select(self._selected)}
+        )
+        return self.async_show_form(step_id="stations", data_schema=schema)
 
-        options = {**self.config_entry.options, **self._pending}
+    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get(CONF_FUELS):
+                self._pending = {
+                    CONF_FUELS: user_input[CONF_FUELS],
+                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                    CONF_MAX_AGE_HOURS: int(user_input[CONF_MAX_AGE_HOURS]),
+                }
+                return await self.async_step_init()
+            errors[CONF_FUELS] = "no_selection"
+        options = self._options()
         schema = vol.Schema(
             {
-                **_query_field(),
-                vol.Optional(CONF_STATIONS, default=[str(s) for s in self._selected]): _station_select(self._selected),
                 vol.Required(CONF_FUELS, default=options.get(CONF_FUELS, DEFAULT_FUELS)): await _fuel_select(
                     self.hass, self._client()
                 ),
@@ -350,15 +377,10 @@ class FuelBridgeOptionsFlow(OptionsFlow):
                 ): _number(1, 720, "h"),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="settings", data_schema=schema, errors=errors)
 
-    async def async_step_pick(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._selected is not None
-        if user_input is not None:
-            _merge(self._selected, self._results, user_input.get(CONF_STATIONS, []))
-            return await self.async_step_init()
-        return self.async_show_form(
-            step_id="pick",
-            data_schema=_pick_schema(self._results, self._selected),
-            description_placeholders={"query": self._query},
-        )
+        if not self._selected:
+            return await self.async_step_search()
+        return self.async_create_entry(data={**self._options(), CONF_STATIONS: list(self._selected)})

@@ -53,17 +53,20 @@
   "options": {
     "step": {
       "init": {
-        "title": "Stasjoner og innstillinger",
-        "description": "Fjern krysset for å fjerne en stasjon. Skriv i søkefeltet og trykk Send for å legge til flere. La søkefeltet stå tomt og trykk Send for å lagre.",
+        "title": "FuelBridge",
+        "description": "Valgte stasjoner:\n{selected}\n\nIngenting lagres før du velger «Lagre og lukk».",
+        "menu_options": {
+          "search": "Søk etter stasjoner",
+          "stations": "Valgte stasjoner",
+          "settings": "Drivstoff og tider",
+          "save": "Lagre og lukk"
+        }
+      },
+      "search": {
+        "title": "Finn stasjoner",
+        "description": "Søk på et sted (f.eks. Tynset) eller en stasjon eller kjede (f.eks. Circle K) og trykk Send.\nLa feltet stå tomt og trykk Send for å gå tilbake til menyen.",
         "data": {
-          "query": "Søk",
-          "stations": "Stasjoner",
-          "fuels": "Drivstofftyper",
-          "scan_interval": "Oppdateringsintervall",
-          "max_age_hours": "Se bort fra priser eldre enn"
-        },
-        "data_description": {
-          "max_age_hours": "Eldre priser vises fortsatt, men merkes som gamle og tas ikke med i «Billigste»."
+          "query": "Søk"
         }
       },
       "pick": {
@@ -71,6 +74,25 @@
         "description": "Kryss av stasjonene du vil ha. Send tar deg tilbake til søket.",
         "data": {
           "stations": "Stasjoner"
+        }
+      },
+      "stations": {
+        "title": "Valgte stasjoner",
+        "description": "Fjern krysset for å fjerne en stasjon. Send tar deg tilbake til menyen.",
+        "data": {
+          "stations": "Stasjoner"
+        }
+      },
+      "settings": {
+        "title": "Drivstoff og tider",
+        "description": "Send tar deg tilbake til menyen.",
+        "data": {
+          "fuels": "Drivstofftyper",
+          "scan_interval": "Oppdateringsintervall",
+          "max_age_hours": "Se bort fra priser eldre enn"
+        },
+        "data_description": {
+          "max_age_hours": "Eldre priser vises fortsatt, men merkes som gamle og tas ikke med i «Billigste»."
         }
       }
     },

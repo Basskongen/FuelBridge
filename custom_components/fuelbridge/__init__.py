@@ -58,13 +58,13 @@ async def _async_reload(hass: HomeAssistant, entry: FuelBridgeConfigEntry) -> No
 def _remove_unselected_stations(
     hass: HomeAssistant, entry: FuelBridgeConfigEntry, station_ids: list[int]
 ) -> None:
-    """Detach station devices that are no longer chosen in this entry."""
+    """Remove station devices that are no longer chosen in this entry."""
     keep = {f"station_{sid}" for sid in station_ids}
     registry = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
         idents = {i[1] for i in device.identifiers if i[0] == DOMAIN}
         if any(i.startswith("station_") for i in idents) and not idents & keep:
-            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            registry.async_remove_device(device.id)
 
 
 def _remove_stale_entities(hass: HomeAssistant, entry: FuelBridgeConfigEntry) -> None:

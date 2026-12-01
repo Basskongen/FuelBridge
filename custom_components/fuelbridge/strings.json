@@ -53,17 +53,20 @@
   "options": {
     "step": {
       "init": {
-        "title": "Stations and settings",
-        "description": "Untick a station to remove it. Type in the search field and press Submit to add more. Leave the search field empty and press Submit to save.",
+        "title": "FuelBridge",
+        "description": "Chosen stations:\n{selected}\n\nNothing is stored until you choose \"Save and close\".",
+        "menu_options": {
+          "search": "Search for stations",
+          "stations": "Chosen stations",
+          "settings": "Fuel types and timing",
+          "save": "Save and close"
+        }
+      },
+      "search": {
+        "title": "Find stations",
+        "description": "Search for a place (e.g. Tynset) or a station or brand (e.g. Circle K) and press Submit.\nLeave the field empty and press Submit to go back to the menu.",
         "data": {
-          "query": "Search",
-          "stations": "Stations",
-          "fuels": "Fuel types",
-          "scan_interval": "Update interval",
-          "max_age_hours": "Ignore prices older than"
-        },
-        "data_description": {
-          "max_age_hours": "Older prices are still shown, but marked stale and left out of \"Cheapest\"."
+          "query": "Search"
         }
       },
       "pick": {
@@ -71,6 +74,25 @@
         "description": "Tick the stations you want. Submit takes you back to the search.",
         "data": {
           "stations": "Stations"
+        }
+      },
+      "stations": {
+        "title": "Chosen stations",
+        "description": "Untick a station to remove it. Submit takes you back to the menu.",
+        "data": {
+          "stations": "Stations"
+        }
+      },
+      "settings": {
+        "title": "Fuel types and timing",
+        "description": "Submit takes you back to the menu.",
+        "data": {
+          "fuels": "Fuel types",
+          "scan_interval": "Update interval",
+          "max_age_hours": "Ignore prices older than"
+        },
+        "data_description": {
+          "max_age_hours": "Older prices are still shown, but marked stale and left out of \"Cheapest\"."
         }
       }
     },
