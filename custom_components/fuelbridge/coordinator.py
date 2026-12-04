@@ -16,11 +16,13 @@ from homeassistant.util import dt as dt_util
 from .api import FuelBridgeApi, FuelBridgeAuthError, FuelBridgeError
 from .const import (
     CONF_MAX_AGE_HOURS,
+    CONF_NATIONAL_FUELS,
     CONF_SCAN_INTERVAL,
     CONF_STATIONS,
     DEFAULT_MAX_AGE_HOURS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    NATIONAL_COUNTRY,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ class FuelBridgeData:
 
     stations: dict[int, dict[str, Any]] = field(default_factory=dict)
     health: dict[str, Any] = field(default_factory=dict)
+    national: dict[str, Any] = field(default_factory=dict)
     fetched_at: datetime | None = None
 
 
@@ -65,14 +68,19 @@ class FuelBridgeCoordinator(DataUpdateCoordinator[FuelBridgeData]):
         )
         self.api = api
         self.station_ids: list[int] = [int(s) for s in entry.options.get(CONF_STATIONS, [])]
-        self.max_age = timedelta(
-            hours=entry.options.get(CONF_MAX_AGE_HOURS, DEFAULT_MAX_AGE_HOURS)
-        )
+        self.max_age_hours = int(entry.options.get(CONF_MAX_AGE_HOURS, DEFAULT_MAX_AGE_HOURS))
+        self.max_age = timedelta(hours=self.max_age_hours)
+        self.national_fuels: list[str] = list(entry.options.get(CONF_NATIONAL_FUELS, []))
 
     async def _async_update_data(self) -> FuelBridgeData:
         try:
             stations = await self.api.stations(self.station_ids)
             health = await self.api.health()
+            national = (
+                await self.api.extremes(NATIONAL_COUNTRY, self.national_fuels, self.max_age_hours)
+                if self.national_fuels
+                else {}
+            )
         except FuelBridgeAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except FuelBridgeError as err:
@@ -80,6 +88,7 @@ class FuelBridgeCoordinator(DataUpdateCoordinator[FuelBridgeData]):
         return FuelBridgeData(
             stations={int(s["id"]): s for s in stations},
             health=health,
+            national=national,
             fetched_at=dt_util.utcnow(),
         )
 

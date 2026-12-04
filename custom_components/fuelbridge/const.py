@@ -13,6 +13,7 @@ CONF_STATIONS = "stations"
 CONF_FUELS = "fuels"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_MAX_AGE_HOURS = "max_age_hours"
+CONF_NATIONAL_FUELS = "national_fuels"
 
 DEFAULT_SCAN_INTERVAL = 5  # minutes
 DEFAULT_MAX_AGE_HOURS = 24
@@ -21,6 +22,9 @@ DEFAULT_FUELS = ["diesel", "petrol_95"]
 
 # Searches always cover all countries; the search text decides what is found.
 SEARCH_COUNTRIES = ["NO", "SE", "DK", "FI"]
+
+# Country for the "cheapest and most expensive in the whole country" sensors.
+NATIONAL_COUNTRY = "NO"
 
 # Fuel codes delivered by the bridge (entity names come from translations).
 FUELS = [

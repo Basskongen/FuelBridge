@@ -58,6 +58,7 @@
           "search": "Search for stations",
           "stations": "Chosen stations",
           "settings": "Fuel types and timing",
+          "national": "Cheapest and most expensive nationwide",
           "save": "Save and close"
         }
       },
@@ -92,6 +93,13 @@
         },
         "data_description": {
           "max_age_hours": "Older prices are still shown, but marked stale and left out of \"Cheapest\"."
+        }
+      },
+      "national": {
+        "title": "Cheapest and most expensive nationwide",
+        "description": "Tick fuel types. For each you get the cheapest, the most expensive and the price gap across all stations in Norway. None ticked = off. Submit takes you back to the menu.",
+        "data": {
+          "national_fuels": "Fuel types"
         }
       }
     },

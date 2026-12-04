@@ -58,6 +58,7 @@
           "search": "Søk etter stasjoner",
           "stations": "Valgte stasjoner",
           "settings": "Drivstoff og tider",
+          "national": "Billigst og dyrest i hele landet",
           "save": "Lagre og lukk"
         }
       },
@@ -92,6 +93,13 @@
         },
         "data_description": {
           "max_age_hours": "Eldre priser vises fortsatt, men merkes som gamle og tas ikke med i «Billigste»."
+        }
+      },
+      "national": {
+        "title": "Billigst og dyrest i hele landet",
+        "description": "Kryss av drivstofftyper. For hver får du billigst, dyrest og prisforskjell blant alle stasjoner i hele Norge. Ingen kryss = av. Send tar deg tilbake til menyen.",
+        "data": {
+          "national_fuels": "Drivstofftyper"
         }
       }
     },

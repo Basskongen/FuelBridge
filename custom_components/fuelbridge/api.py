@@ -65,6 +65,14 @@ class FuelBridgeApi:
         )
         return data.get("stations", [])
 
+    async def extremes(self, country: str, fuels: list[str], max_age_hours: int) -> dict[str, Any]:
+        """Cheapest and most expensive fresh price per fuel across a whole country."""
+        data = await self._get(
+            "/v1/extremes",
+            {"country": country, "fuels": ",".join(fuels), "max_age_hours": max_age_hours},
+        )
+        return data.get("fuels", {})
+
     async def fuels(self) -> list[dict[str, Any]]:
         """Known fuel codes with names."""
         data = await self._get("/v1/fuels")

@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FUEL_NAMES
+from .const import DOMAIN, FUEL_NAMES, NATIONAL_COUNTRY
 from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator
 
 
@@ -57,6 +57,18 @@ def cheapest_device(hass: HomeAssistant, entry: FuelBridgeConfigEntry, country: 
         name=f"{prefix} {country_name(hass, country)}",
         manufacturer="FuelBridge",
         model="Cheapest",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
+def national_device(hass: HomeAssistant, entry: FuelBridgeConfigEntry) -> DeviceInfo:
+    """Device holding cheapest/most expensive in the whole country, e.g. "Hele Norge"."""
+    name = f"Hele {country_name(hass, NATIONAL_COUNTRY)}" if norwegian(hass) else f"All of {country_name(hass, NATIONAL_COUNTRY)}"
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"national_{entry.entry_id}")},
+        name=name,
+        manufacturer="FuelBridge",
+        model="Nationwide",
         entry_type=DeviceEntryType.SERVICE,
     )
 

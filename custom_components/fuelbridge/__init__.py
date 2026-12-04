@@ -11,6 +11,7 @@ from .api import FuelBridgeApi
 from .const import (
     CONF_API_KEY,
     CONF_MAX_AGE_HOURS,
+    CONF_NATIONAL_FUELS,
     CONF_URL,
     DEFAULT_MAX_AGE_HOURS,
     DOMAIN,
@@ -28,6 +29,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FuelBridgeConfigEntry) -
     entry.runtime_data = coordinator
 
     _remove_unselected_stations(hass, entry, coordinator.station_ids)
+    if not entry.options.get(CONF_NATIONAL_FUELS):
+        _remove_device(hass, f"national_{entry.entry_id}")
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _remove_stale_entities(hass, entry)
@@ -65,6 +68,13 @@ def _remove_unselected_stations(
         idents = {i[1] for i in device.identifiers if i[0] == DOMAIN}
         if any(i.startswith("station_") for i in idents) and not idents & keep:
             registry.async_remove_device(device.id)
+
+
+def _remove_device(hass: HomeAssistant, identifier: str) -> None:
+    registry = dr.async_get(hass)
+    device = registry.async_get_device(identifiers={(DOMAIN, identifier)})
+    if device:
+        registry.async_remove_device(device.id)
 
 
 def _remove_stale_entities(hass: HomeAssistant, entry: FuelBridgeConfigEntry) -> None:

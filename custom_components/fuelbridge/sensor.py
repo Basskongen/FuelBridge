@@ -17,9 +17,19 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CONF_FUELS
+from .const import CONF_FUELS, NATIONAL_COUNTRY
 from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator, parse_time
-from .entity import FuelBridgeEntity, cheapest_device, fuel_name, hub_device, price_unit, station_device
+from .entity import (
+    FuelBridgeEntity,
+    cheapest_device,
+    country_name,
+    fuel_name,
+    hub_device,
+    national_device,
+    norwegian,
+    price_unit,
+    station_device,
+)
 
 
 async def async_setup_entry(
@@ -48,6 +58,12 @@ async def async_setup_entry(
             ):
                 entities.append(CheapestSensor(coordinator, fuel, country))
                 entities.append(CheapestStationSensor(coordinator, fuel, country))
+
+    # Cheapest, most expensive and the gap between them across the whole country
+    for fuel in coordinator.national_fuels:
+        entities.append(NationalPriceSensor(coordinator, fuel, "cheapest"))
+        entities.append(NationalPriceSensor(coordinator, fuel, "most_expensive"))
+        entities.append(NationalSpreadSensor(coordinator, fuel))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
     async_add_entities(entities)
@@ -231,6 +247,97 @@ class CheapestStationSensor(_CheapestBase):
     def native_value(self) -> str | None:
         ranking = self._ranking()
         return ranking[0]["station"] if ranking else None
+
+
+# ---------------------------------------------------------------- whole country
+
+
+class _NationalBase(FuelBridgeEntity, SensorEntity):
+    """Shared parts for the "Hele Norge" device. Names are set directly (not prefixed by the device)."""
+
+    _attr_has_entity_name = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str) -> None:
+        super().__init__(coordinator)
+        self._fuel = fuel
+        self._attr_device_info = national_device(coordinator.hass, self.entry)
+        self._attr_native_unit_of_measurement = price_unit(NATIONAL_COUNTRY)
+
+    def _end(self, side: str) -> dict[str, Any] | None:
+        return ((self.coordinator.data.national or {}).get(self._fuel) or {}).get(side)
+
+
+class NationalPriceSensor(_NationalBase):
+    """Cheapest or most expensive fresh price in the whole country, with the station."""
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> None:
+        super().__init__(coordinator, fuel)
+        self._side = side
+        self._attr_unique_id = f"{self.entry.entry_id}_national_{fuel}_{side}"
+        hass = coordinator.hass
+        country = country_name(hass, NATIONAL_COUNTRY)
+        if norwegian(hass):
+            word = "Billigst" if side == "cheapest" else "Dyrest"
+            self._attr_name = f"{word} i hele {country} – {fuel_name(hass, fuel)}"
+        else:
+            word = "Cheapest" if side == "cheapest" else "Most expensive"
+            self._attr_name = f"{word} in all of {country} – {fuel_name(hass, fuel)}"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._end(self._side) is not None
+
+    @property
+    def native_value(self) -> float | None:
+        end = self._end(self._side)
+        return end.get("price") if end else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        end = self._end(self._side) or {}
+        return (end.get("brand") or {}).get("logo")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        end = self._end(self._side) or {}
+        return {"reported_at": end.get("reported_at"), **_station_attrs(end)}
+
+
+class NationalSpreadSensor(_NationalBase):
+    """Most expensive minus cheapest in the whole country, e.g. "Prisforskjell Diesel" = 4.80."""
+
+    _attr_icon = "mdi:arrow-expand-vertical"
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str) -> None:
+        super().__init__(coordinator, fuel)
+        self._attr_unique_id = f"{self.entry.entry_id}_national_{fuel}_spread"
+        hass = coordinator.hass
+        word = "Prisforskjell" if norwegian(hass) else "Price gap"
+        self._attr_name = f"{word} {fuel_name(hass, fuel)}"
+
+    @property
+    def available(self) -> bool:
+        return super().available and None not in (self._end("cheapest"), self._end("most_expensive"))
+
+    @property
+    def native_value(self) -> float | None:
+        low, high = self._end("cheapest"), self._end("most_expensive")
+        if not low or not high:
+            return None
+        return round(high["price"] - low["price"], 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        low = self._end("cheapest") or {}
+        high = self._end("most_expensive") or {}
+        return {
+            "cheapest_price": low.get("price"),
+            "cheapest_station": low.get("display_name"),
+            "most_expensive_price": high.get("price"),
+            "most_expensive_station": high.get("display_name"),
+        }
 
 
 # ---------------------------------------------------------------- bridge status (fail-safe)

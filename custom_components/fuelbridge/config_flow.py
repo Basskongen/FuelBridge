@@ -26,6 +26,7 @@ from .const import (
     CONF_API_KEY,
     CONF_FUELS,
     CONF_MAX_AGE_HOURS,
+    CONF_NATIONAL_FUELS,
     CONF_QUERY,
     CONF_SCAN_INTERVAL,
     CONF_STATIONS,
@@ -311,7 +312,7 @@ class FuelBridgeOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._selected is None:
             self._selected = await self._load_selected()
-        return self.async_show_menu(step_id="init", menu_options=["search", "stations", "settings", "save"])
+        return self.async_show_menu(step_id="init", menu_options=["search", "stations", "settings", "national", "save"])
 
     async def async_step_search(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Only the search field, so pressing Submit on a phone searches straight away."""
@@ -352,11 +353,13 @@ class FuelBridgeOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input.get(CONF_FUELS):
-                self._pending = {
-                    CONF_FUELS: user_input[CONF_FUELS],
-                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                    CONF_MAX_AGE_HOURS: int(user_input[CONF_MAX_AGE_HOURS]),
-                }
+                self._pending.update(
+                    {
+                        CONF_FUELS: user_input[CONF_FUELS],
+                        CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                        CONF_MAX_AGE_HOURS: int(user_input[CONF_MAX_AGE_HOURS]),
+                    }
+                )
                 return await self.async_step_init()
             errors[CONF_FUELS] = "no_selection"
         options = self._options()
@@ -374,6 +377,20 @@ class FuelBridgeOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="settings", data_schema=schema, errors=errors)
+
+    async def async_step_national(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Fuel types for cheapest/most expensive in the whole country. None ticked = off."""
+        if user_input is not None:
+            self._pending[CONF_NATIONAL_FUELS] = user_input.get(CONF_NATIONAL_FUELS, [])
+            return await self.async_step_init()
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_NATIONAL_FUELS, default=self._options().get(CONF_NATIONAL_FUELS, [])
+                ): await _fuel_select(self.hass, self._client()),
+            }
+        )
+        return self.async_show_form(step_id="national", data_schema=schema)
 
     async def async_step_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         assert self._selected is not None
