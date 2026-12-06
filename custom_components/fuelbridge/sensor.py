@@ -65,6 +65,7 @@ async def async_setup_entry(
         entities.append(NationalUpdatedSensor(coordinator, fuel, "cheapest"))
         entities.append(NationalUpdatedSensor(coordinator, fuel, "most_expensive"))
         entities.append(NationalStationSensor(coordinator, fuel, "cheapest"))
+        entities.append(NationalStationSensor(coordinator, fuel, "most_expensive"))
         entities.append(NationalSpreadSensor(coordinator, fuel))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
@@ -337,7 +338,7 @@ class NationalUpdatedSensor(FuelBridgeEntity, SensorEntity):
 
 
 class NationalStationSensor(FuelBridgeEntity, SensorEntity):
-    """Which station has the cheapest price in the whole country, e.g. "Billigst Bensin 95 stasjon"."""
+    """Which station has the cheapest/most expensive price in the whole country, e.g. "Dyrest Diesel stasjon"."""
 
     def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> None:
         super().__init__(coordinator)
