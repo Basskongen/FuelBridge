@@ -22,7 +22,6 @@ from .coordinator import FuelBridgeConfigEntry, FuelBridgeCoordinator, parse_tim
 from .entity import (
     FuelBridgeEntity,
     cheapest_device,
-    country_name,
     fuel_name,
     hub_device,
     national_device,
@@ -65,6 +64,7 @@ async def async_setup_entry(
         entities.append(NationalPriceSensor(coordinator, fuel, "most_expensive"))
         entities.append(NationalUpdatedSensor(coordinator, fuel, "cheapest"))
         entities.append(NationalUpdatedSensor(coordinator, fuel, "most_expensive"))
+        entities.append(NationalStationSensor(coordinator, fuel, "cheapest"))
         entities.append(NationalSpreadSensor(coordinator, fuel))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
@@ -255,9 +255,8 @@ class CheapestStationSensor(_CheapestBase):
 
 
 class _NationalBase(FuelBridgeEntity, SensorEntity):
-    """Shared parts for the "Hele Norge" device. Names are set directly (not prefixed by the device)."""
+    """Shared parts for the "Hele Norge" device; the device name covers "in the whole country"."""
 
-    _attr_has_entity_name = False
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 2
 
@@ -301,19 +300,18 @@ class NationalPriceSensor(_NationalBase):
 
 
 def _national_name(coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> str:
+    """E.g. "Billigst Bensin 95" (shown under the "Hele Norge" device)."""
     hass = coordinator.hass
-    country = country_name(hass, NATIONAL_COUNTRY)
     if norwegian(hass):
         word = "Billigst" if side == "cheapest" else "Dyrest"
-        return f"{word} i hele {country} – {fuel_name(hass, fuel)}"
-    word = "Cheapest" if side == "cheapest" else "Most expensive"
-    return f"{word} in all of {country} – {fuel_name(hass, fuel)}"
+    else:
+        word = "Cheapest" if side == "cheapest" else "Most expensive"
+    return f"{word} {fuel_name(hass, fuel)}"
 
 
 class NationalUpdatedSensor(FuelBridgeEntity, SensorEntity):
     """When the cheapest/most expensive price in the whole country was reported."""
 
-    _attr_has_entity_name = False
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
     def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> None:
@@ -336,6 +334,41 @@ class NationalUpdatedSensor(FuelBridgeEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         end = self._end()
         return parse_time(end.get("reported_at")) if end else None
+
+
+class NationalStationSensor(FuelBridgeEntity, SensorEntity):
+    """Which station has the cheapest price in the whole country, e.g. "Billigst Bensin 95 stasjon"."""
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> None:
+        super().__init__(coordinator)
+        self._fuel = fuel
+        self._side = side
+        self._attr_unique_id = f"{self.entry.entry_id}_national_{fuel}_{side}_station"
+        self._attr_device_info = national_device(coordinator.hass, self.entry)
+        suffix = "stasjon" if norwegian(coordinator.hass) else "station"
+        self._attr_name = f"{_national_name(coordinator, fuel, side)} {suffix}"
+
+    def _end(self) -> dict[str, Any] | None:
+        return ((self.coordinator.data.national or {}).get(self._fuel) or {}).get(self._side)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._end() is not None
+
+    @property
+    def native_value(self) -> str | None:
+        end = self._end()
+        return end.get("display_name") if end else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        end = self._end() or {}
+        return (end.get("brand") or {}).get("logo")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        end = self._end() or {}
+        return {"price": end.get("price"), "reported_at": end.get("reported_at"), **_station_attrs(end)}
 
 
 class NationalSpreadSensor(_NationalBase):
