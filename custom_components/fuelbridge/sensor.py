@@ -63,6 +63,8 @@ async def async_setup_entry(
     for fuel in coordinator.national_fuels:
         entities.append(NationalPriceSensor(coordinator, fuel, "cheapest"))
         entities.append(NationalPriceSensor(coordinator, fuel, "most_expensive"))
+        entities.append(NationalUpdatedSensor(coordinator, fuel, "cheapest"))
+        entities.append(NationalUpdatedSensor(coordinator, fuel, "most_expensive"))
         entities.append(NationalSpreadSensor(coordinator, fuel))
 
     entities.extend(StatusSensor(coordinator, d) for d in STATUS_SENSORS)
@@ -276,14 +278,7 @@ class NationalPriceSensor(_NationalBase):
         super().__init__(coordinator, fuel)
         self._side = side
         self._attr_unique_id = f"{self.entry.entry_id}_national_{fuel}_{side}"
-        hass = coordinator.hass
-        country = country_name(hass, NATIONAL_COUNTRY)
-        if norwegian(hass):
-            word = "Billigst" if side == "cheapest" else "Dyrest"
-            self._attr_name = f"{word} i hele {country} – {fuel_name(hass, fuel)}"
-        else:
-            word = "Cheapest" if side == "cheapest" else "Most expensive"
-            self._attr_name = f"{word} in all of {country} – {fuel_name(hass, fuel)}"
+        self._attr_name = _national_name(coordinator, fuel, side)
 
     @property
     def available(self) -> bool:
@@ -303,6 +298,44 @@ class NationalPriceSensor(_NationalBase):
     def extra_state_attributes(self) -> dict[str, Any]:
         end = self._end(self._side) or {}
         return {"reported_at": end.get("reported_at"), **_station_attrs(end)}
+
+
+def _national_name(coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> str:
+    hass = coordinator.hass
+    country = country_name(hass, NATIONAL_COUNTRY)
+    if norwegian(hass):
+        word = "Billigst" if side == "cheapest" else "Dyrest"
+        return f"{word} i hele {country} – {fuel_name(hass, fuel)}"
+    word = "Cheapest" if side == "cheapest" else "Most expensive"
+    return f"{word} in all of {country} – {fuel_name(hass, fuel)}"
+
+
+class NationalUpdatedSensor(FuelBridgeEntity, SensorEntity):
+    """When the cheapest/most expensive price in the whole country was reported."""
+
+    _attr_has_entity_name = False
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: FuelBridgeCoordinator, fuel: str, side: str) -> None:
+        super().__init__(coordinator)
+        self._fuel = fuel
+        self._side = side
+        self._attr_unique_id = f"{self.entry.entry_id}_national_{fuel}_{side}_updated"
+        self._attr_device_info = national_device(coordinator.hass, self.entry)
+        suffix = "sist oppdatert" if norwegian(coordinator.hass) else "last updated"
+        self._attr_name = f"{_national_name(coordinator, fuel, side)} {suffix}"
+
+    def _end(self) -> dict[str, Any] | None:
+        return ((self.coordinator.data.national or {}).get(self._fuel) or {}).get(self._side)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._end() is not None
+
+    @property
+    def native_value(self) -> datetime | None:
+        end = self._end()
+        return parse_time(end.get("reported_at")) if end else None
 
 
 class NationalSpreadSensor(_NationalBase):
