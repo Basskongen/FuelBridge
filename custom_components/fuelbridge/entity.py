@@ -50,11 +50,11 @@ def hub_device(entry: FuelBridgeConfigEntry) -> DeviceInfo:
 
 
 def cheapest_device(hass: HomeAssistant, entry: FuelBridgeConfigEntry, country: str) -> DeviceInfo:
-    """One device per country holding the cheapest prices, e.g. "Billigste Norge"."""
-    prefix = "Billigste" if norwegian(hass) else "Cheapest"
+    """One device per country with the cheapest of the chosen stations, e.g. "Mine billigste (NO)"."""
+    prefix = "Mine billigste" if norwegian(hass) else "My cheapest"
     return DeviceInfo(
         identifiers={(DOMAIN, f"cheapest_{entry.entry_id}_{country}")},
-        name=f"{prefix} {country_name(hass, country)}",
+        name=f"{prefix} ({country.upper()})",
         manufacturer="FuelBridge",
         model="Cheapest",
         entry_type=DeviceEntryType.SERVICE,
